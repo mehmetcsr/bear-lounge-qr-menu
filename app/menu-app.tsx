@@ -82,7 +82,6 @@ export default function MenuApp({ initialData }: { initialData: MenuData }) {
           <span className="eyebrow"><span /> Ankara · Etimesgut</span>
           <h1 id="hero-title"><img className="bear-mark" src="/bear-mark.jpg" alt="" /><strong>BEAR</strong><em>lounge</em></h1>
           <p>Günün her saatine eşlik eden kahveler, serin içecekler ve sıcak lezzetler.</p>
-          <a className="hero-cta" href="#menu">Menüyü keşfet <span aria-hidden="true">↓</span></a>
         </div>
         <div className="hero-visual">
           <img src="/bear-menu-hero.jpg" alt="Bear Lounge tost sunumu" fetchPriority="high" />
