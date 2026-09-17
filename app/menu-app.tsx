@@ -37,21 +37,15 @@ export default function MenuApp({ initialData }: { initialData: MenuData }) {
   }, [data.products, query]);
 
   const categories = useMemo(() => data.categories.filter((category) => visibleProducts.some((product) => product.categoryId === category.id)), [data.categories, visibleProducts]);
+  const selectedCategory = categories.find((category) => category.slug === activeCategory) || categories[0];
 
   function goTo(slug: string) {
     setActiveCategory(slug);
-    document.getElementById(slug)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   useEffect(() => {
-    if (query) return;
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (visible?.target.id) setActiveCategory(visible.target.id);
-    }, { rootMargin: "-170px 0px -55%", threshold: [0.05, 0.3] });
-    data.categories.forEach((category) => { const node = document.getElementById(category.slug); if (node) observer.observe(node); });
-    return () => observer.disconnect();
-  }, [data.categories, query]);
+    if (categories.length && !categories.some((category) => category.slug === activeCategory)) setActiveCategory(categories[0].slug);
+  }, [activeCategory, categories]);
 
   useEffect(() => {
     const context = (document as Document & { modelContext?: ModelContext }).modelContext;
@@ -86,7 +80,7 @@ export default function MenuApp({ initialData }: { initialData: MenuData }) {
       <section className="hero" aria-labelledby="hero-title">
         <div className="hero-copy">
           <span className="eyebrow"><span /> Ankara · Etimesgut</span>
-          <h1 id="hero-title"><strong>BEAR</strong><em>lounge</em></h1>
+          <h1 id="hero-title"><img className="bear-mark" src="/bear-mark.jpg" alt="" /><strong>BEAR</strong><em>lounge</em></h1>
           <p>Günün her saatine eşlik eden kahveler, serin içecekler ve sıcak lezzetler.</p>
           <a className="hero-cta" href="#menu">Menüyü keşfet <span aria-hidden="true">↓</span></a>
         </div>
@@ -112,15 +106,15 @@ export default function MenuApp({ initialData }: { initialData: MenuData }) {
           <label className="search-box"><Search size={20} /><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Latte, tost, çilek ara..." aria-label="Menüde ara" />{query && <button onClick={() => setQuery("")} aria-label="Aramayı temizle"><X size={18} /></button>}</label>
         </div>
 
-        <nav className="category-rail" aria-label="Menü kategorileri">
+        <nav className="category-rail" aria-label="Menü kategorileri" role="tablist">
           <div>
-            {categories.map((category) => <button key={category.id} className={activeCategory === category.slug ? "active" : ""} onClick={() => goTo(category.slug)}>{category.name}</button>)}
+            {categories.map((category) => <button key={category.id} role="tab" aria-selected={selectedCategory?.slug === category.slug} className={selectedCategory?.slug === category.slug ? "active" : ""} onClick={() => goTo(category.slug)}>{category.name}</button>)}
           </div>
         </nav>
 
-        {categories.length ? categories.map((category) => {
+        {selectedCategory ? [selectedCategory].map((category) => {
           const products = visibleProducts.filter((product) => product.categoryId === category.id);
-          return <section key={category.id} id={category.slug} className="category-section">
+          return <section key={category.id} id={category.slug} className="category-section" role="tabpanel">
             <div className="category-title"><div><span>{String(category.sortOrder + 1).padStart(2, "0")}</span><h3>{category.name}</h3></div><small>{products.length} ürün</small></div>
             <div className="product-grid">
               {products.map((product) => <article key={product.id} className={`product-card ${product.status === "sold_out" ? "sold-out" : ""}`}>
