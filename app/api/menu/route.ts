@@ -63,7 +63,7 @@ export async function POST(request: Request) {
     if (!category) return fail("Kategori bulunamadı", 404);
     const order = await database.prepare("SELECT COALESCE(MAX(sort_order),-1)+1 AS value FROM products WHERE category_id=?").bind(categoryId).first<{ value: number }>();
     const result = await database.prepare("INSERT INTO products(category_id,name,description,price,variants,image,status,sort_order) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(categoryId, name, clean(data.description), Math.round(price), "[]", "", "active", order?.value ?? 0).run();
+      .bind(categoryId, name, clean(data.description), Math.round(price), "[]", clean(data.image, 700), ["active", "sold_out", "hidden"].includes(String(data.status)) ? String(data.status) : "active", order?.value ?? 0).run();
     await audit(user.userId, "create", "product", String(result.meta.last_row_id), { name, price, categoryId });
     return Response.json({ ok: true, id: result.meta.last_row_id }, { status: 201 });
   }
@@ -97,7 +97,7 @@ export async function PATCH(request: Request) {
 
   if (entity === "settings") {
     const data = isObject(body.data) ? body.data : {};
-    const allowed = new Set(["businessName", "phone", "instagramUrl", "googleUrl", "locationUrl", "primaryColor", "accentColor"]);
+    const allowed = new Set(["businessName", "phone", "openingTime", "closingTime", "qrImage", "instagramUrl", "googleUrl", "locationUrl", "primaryColor", "accentColor"]);
     const entries = Object.entries(data).filter(([key]) => allowed.has(key)).map(([key, value]) => [key, clean(value, 700)] as const);
     if (!entries.length) return fail("Kaydedilecek ayar bulunamadı");
     await database.batch(entries.map(([key, value]) => database.prepare("INSERT INTO site_settings(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(key, value)));
@@ -116,6 +116,11 @@ export async function PATCH(request: Request) {
   if (!definition) return fail("Geçersiz işlem");
   const entries = Object.entries(data).filter(([key]) => definition.fields.has(key));
   if (!entries.length) return fail("Değişiklik bulunamadı");
+  if (entity === "product") {
+    if ("price" in data && (!Number.isFinite(Number(data.price)) || Number(data.price) < 0)) return fail("Geçerli bir fiyat girin");
+    if ("name" in data && clean(data.name, 120).length < 2) return fail("Ürün adı gerekli");
+    if ("categoryId" in data && (!idOf(data.categoryId) || !await database.prepare("SELECT id FROM categories WHERE id=?").bind(Number(data.categoryId)).first())) return fail("Kategori bulunamadı", 404);
+  }
   const values = entries.map(([key, value]) => {
     if (key === "price" || key === "categoryId") return Number(value);
     if (key === "active") return value ? 1 : 0;

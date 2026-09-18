@@ -1,3 +1,4 @@
+import { productDescription } from "./product-descriptions";
 export type MenuVariant = { label: string; price?: number };
 export type SeedProduct = {
   id: number;
@@ -88,13 +89,14 @@ export const seedCategories = raw.map((category, index) => ({
 }));
 
 let nextProductId = 1;
+const shortDescriptions = ["Klasik kahve lezzeti.", "Özel kahve lezzeti.", "Sıcak bir mola.", "Soğuk kahve keyfi.", "Buz gibi ferahlık.", "Yumuşak içimli smoothie.", "Serinletici bir seçim.", "Kremalı içecek keyfi.", "Ferah limonata lezzeti.", "Bubble içecek keyfi.", "Sıcak, meyveli bir mola.", "Soğuk frappe keyfi.", "Demli bir mola.", "Serin bir eşlikçi.", "Sıcak tost keyfi.", "Pratik bir lezzet.", "Sıcak gözleme keyfi.", "Paylaşmalık bir atıştırmalık.", "Tatlı bir mola.", "Sohbete eşlik eder."];
 export const seedProducts: SeedProduct[] = raw.flatMap((category, categoryIndex) =>
   category.items.map(([name, price, variants = [], description = ""], order) => ({
     id: nextProductId++,
     categoryId: categoryIndex + 1,
     name,
     price,
-    description,
+    description: productDescription(name, categoryIndex + 1),
     variants,
     order,
   })),
@@ -107,10 +109,10 @@ export const seedBranches = [
 
 export const seedSettings = {
   businessName: "Bear Lounge",
-  phone: "",
+  phone: "0501 158 77 57",
   instagramUrl: "",
-  googleUrl: "",
-  locationUrl: "",
+  googleUrl: "https://www.google.com/maps/search/?api=1&query=Bear+Lounge+Ye%C5%9Filova+4016+Cadde+Etimesgut+Ankara",
+  locationUrl: "https://www.google.com/maps/dir/?api=1&destination=39.964405%2C32.610975",
   primaryColor: "#171717",
   accentColor: "#f05a28",
 };

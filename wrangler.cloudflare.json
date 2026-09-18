@@ -1,0 +1,48 @@
+{
+  "name": "bear-lounge-menu",
+  "account_id": "37604c4960820b0b623ffe7aa43eb50b",
+  "main": "dist/server/index.js",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "no_bundle": true,
+  "vars": {
+    "ADMIN_ALLOWED_EMAILS": "mehmet_cosar248@hotmail.com"
+  },
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": [
+        "**/*.js",
+        "**/*.mjs"
+      ]
+    }
+  ],
+  "assets": {
+    "directory": "dist/client",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bear-lounge-menu",
+      "database_id": "a39a5d73-0d34-4dcb-97dd-f1645b5008a5"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "MEDIA",
+      "id": "4e9f330a70894793a3316166002c38c5"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "bearlounge.csrqrmenu.com",
+      "custom_domain": true
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

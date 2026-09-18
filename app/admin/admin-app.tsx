@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Building2, CheckCircle2, Eye, Image as ImageIcon, LayoutDashboard, Link2, Loader2, LogOut, Pencil, Plus, Search, Settings2, Tags, Trash2, Upload, UtensilsCrossed } from "lucide-react";
+import { ArrowDown, ArrowUp, Building2, CheckCircle2, Eye, Image as ImageIcon, LayoutDashboard, Link2, Loader2, LogOut, Pencil, Plus, QrCode, Search, Settings2, Tags, Trash2, Upload, UtensilsCrossed } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -11,13 +11,12 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Branch, Category, MenuData, Product } from "../menu-app";
 
-type Section = "dashboard" | "products" | "categories" | "media" | "business" | "branches" | "social" | "settings";
+type Section = "dashboard" | "products" | "categories" | "media" | "business" | "branches" | "social" | "settings" | "qr";
 type EditableProduct = Partial<Product> & { isNew?: boolean };
 type DeleteTarget = { entity: "product" | "category" | "branch"; id: number; name: string } | null;
 
 const nav = [
-  ["dashboard", "Dashboard", LayoutDashboard], ["products", "Ürünler", UtensilsCrossed], ["categories", "Kategoriler", Tags], ["media", "Medya / Görseller", ImageIcon],
-  ["business", "İşletme Bilgileri", Building2], ["branches", "Şubeler", Building2], ["social", "Sosyal Medya / Linkler", Link2], ["settings", "Ayarlar", Settings2],
+  ["products", "Ürünler", UtensilsCrossed], ["categories", "Kategoriler", Tags], ["settings", "Site Ayarları", Settings2], ["qr", "QR Kod", QrCode],
 ] as const;
 
 async function api(path: string, init?: RequestInit) {
@@ -28,7 +27,7 @@ async function api(path: string, init?: RequestInit) {
 }
 
 export default function AdminApp({ user, signOutPath }: { user: { name: string; email: string }; signOutPath: string }) {
-  const [section, setSection] = useState<Section>("dashboard");
+  const [section, setSection] = useState<Section>("products");
   const [data, setData] = useState<MenuData | null>(null);
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
@@ -58,7 +57,7 @@ export default function AdminApp({ user, signOutPath }: { user: { name: string; 
 
   async function saveProduct() {
     if (!editing || !editing.name || !editing.categoryId || editing.price === undefined) return toast.error("Ürün adı, kategori ve fiyat gerekli");
-    const payload = { name: editing.name, description: editing.description || "", price: Number(editing.price), categoryId: Number(editing.categoryId), status: editing.status || "active" };
+    const payload = { name: editing.name, description: editing.description || "", price: Number(editing.price), categoryId: Number(editing.categoryId), status: editing.status || "active", image: editing.image || "" };
     await run(async () => {
       if (editing.isNew) await api("/api/menu", { method: "POST", body: JSON.stringify({ entity: "product", data: payload }) });
       else await api("/api/menu", { method: "PATCH", body: JSON.stringify({ entity: "product", id: editing.id, data: payload }) });
@@ -67,11 +66,11 @@ export default function AdminApp({ user, signOutPath }: { user: { name: string; 
   }
 
   async function uploadImage(file: File) {
-    if (!editing?.id) return toast.error("Önce ürünü kaydedin");
+    if (!editing) return;
     const form = new FormData(); form.set("file", file);
     await run(async () => {
       const uploaded = await api("/api/upload", { method: "POST", body: form });
-      await api("/api/menu", { method: "PATCH", body: JSON.stringify({ entity: "product", id: editing.id, data: { image: uploaded.url } }) });
+      if (editing.id) await api("/api/menu", { method: "PATCH", body: JSON.stringify({ entity: "product", id: editing.id, data: { image: uploaded.url } }) });
       setEditing((current) => current ? { ...current, image: uploaded.url } : current);
     }, "Görsel yüklendi");
   }
@@ -131,9 +130,10 @@ export default function AdminApp({ user, signOutPath }: { user: { name: string; 
   };
 
   return <main className="admin-shell">
-    <aside className="admin-sidebar"><a className="admin-brand" href="/"><b>BEAR</b><em>lounge</em><small>YÖNETİM</small></a><nav>{nav.map(([id, label, Icon]) => <button key={id} className={section === id ? "active" : ""} onClick={() => setSection(id)}><Icon size={18} />{label}</button>)}</nav><div className="admin-user"><span>{user.name.slice(0, 1).toUpperCase()}</span><div><b>{user.name}</b><small>{user.email}</small></div><a href={signOutPath} target="_top" aria-label="Çıkış yap"><LogOut size={18} /></a></div></aside>
+    <aside className="admin-sidebar"><a className="admin-brand" href="/"><b>BEAR</b><em>lounge</em><small>YÖNETİM</small></a><nav>{nav.map(([id, label, Icon]) => <button key={id} className={section === id ? "active" : ""} onClick={() => setSection(id)}><Icon size={18} />{label}</button>)}</nav></aside>
     <section className="admin-main">
-      <header className="admin-topbar"><Select value={section} onValueChange={(value) => setSection(value as Section)}><SelectTrigger className="admin-mobile-select"><SelectValue /></SelectTrigger><SelectContent>{nav.map(([id, label]) => <SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent></Select><div><span>BEAR LOUNGE</span><b>{nav.find(([id]) => id === section)?.[1]}</b></div><a href="/" target="_blank"><Eye size={17} /> Menüyü gör</a></header>
+      <header className="admin-topbar"><div><span>BEAR LOUNGE</span><b>{nav.find(([id]) => id === section)?.[1]}</b></div><a href="/" target="_blank"><Eye size={17} /> Menüyü gör</a></header>
+      <nav className="admin-mobile-nav" aria-label="Yönetim bölümleri">{nav.map(([id, label, Icon]) => <button key={id} type="button" aria-current={section === id ? "page" : undefined} className={section === id ? "active" : ""} onClick={() => setSection(id)}><Icon size={17} />{label}</button>)}</nav>
       <div className="admin-content">
         {section === "dashboard" && <><PageTitle title="Genel görünüm" note="Menünüzün güncel durumunu tek bakışta görün." /><div className="stat-grid"><Stat label="Aktif ürün" value={stats.active} tone="orange" /><Stat label="Tükendi" value={stats.sold} /><Stat label="Gizli" value={stats.hidden} /><Stat label="Görselli ürün" value={stats.images} /></div><section className="admin-panel welcome-panel"><div><CheckCircle2 size={28} /><h2>Menü yayına hazır</h2><p>{data.categories.length} kategori ve {data.products.length} ürün yönetiliyor. Değişiklikler müşteri menüsüne otomatik yansır.</p></div><button onClick={() => setSection("products")}>Ürünleri yönet</button></section></>}
 
@@ -143,7 +143,8 @@ export default function AdminApp({ user, signOutPath }: { user: { name: string; 
         {section === "media" && <><PageTitle title="Medya / Görseller" note="Ürünlere bağlı görseller" /><div className="media-grid">{data.products.filter((product) => product.image).map((product) => <article key={product.id}><img src={product.image} alt={product.name} /><div><b>{product.name}</b><button onClick={() => patch("product", product.id, { image: "" }, "Görsel kaldırıldı")}><Trash2 size={15} /> Kaldır</button></div></article>)}{!stats.images && <div className="admin-empty"><ImageIcon size={28} /><h3>Henüz ürün görseli yok</h3><p>Ürünler bölümünden bir ürünü düzenleyerek görsel ekleyebilirsiniz.</p></div>}</div></>}
         {section === "business" && <SettingsForm title="İşletme Bilgileri" note="Müşteri tarafında görünen temel bilgiler" fields={["businessName","phone"]} data={data} run={run} />}
         {section === "social" && <SettingsForm title="Sosyal Medya / Linkler" note="Gerçek bağlantıları eklediğinizde hızlı erişim alanı aktif olur." fields={["instagramUrl","googleUrl","locationUrl"]} data={data} run={run} />}
-        {section === "settings" && <SettingsForm title="Görünüm Ayarları" note="Marka renklerini buradan güncelleyin." fields={["primaryColor","accentColor"]} data={data} run={run} />}
+        {section === "settings" && <SettingsForm title="Site Ayarları" note="İşletme bilgileri, çalışma saatleri ve buton bağlantıları" fields={["businessName","phone","openingTime","closingTime","instagramUrl","googleUrl","locationUrl"]} data={data} run={run} />}
+        {section === "qr" && <><PageTitle title="QR Kod" note="Menü QR görseliniz" /><section className="admin-panel qr-panel"><img src={data.settings.qrImage || "/bear-menu-qr.jpg"} alt="Bear Lounge menü QR kodu" /><a className="secondary-btn" href={data.settings.qrImage || "/bear-menu-qr.jpg"} download="bear-menu-qr.jpg">QR görselini indir</a></section></>}
         {section === "branches" && <Branches data={data} patch={patch} create={(values) => run(() => api("/api/menu", { method: "POST", body: JSON.stringify({ entity: "branch", data: values }) }), "Şube eklendi")} remove={setDeleting} />}
       </div>
     </section>
@@ -161,13 +162,25 @@ function Status({ value }: { value: Product["status"] }) { return <span classNam
 
 function Categories({ data, busy, patch, move, create, remove, drag, drop }: { data: MenuData; busy: boolean; patch: (entity:string,id:number,values:Record<string,unknown>,message?:string)=>Promise<void>; move:(category:Category,direction:-1|1)=>void; create:(name:string)=>Promise<void>; remove:(target:DeleteTarget)=>void; drag:(value:{entity:"category";id:number})=>void; drop:(entity:"category",id:number)=>void }) {
   const [name, setName] = useState("");
-  return <><PageTitle title="Kategoriler" note="Sürükleyip bırakarak veya oklarla sıralayın." /><form className="inline-create" onSubmit={(event) => { event.preventDefault(); if (name.trim()) void create(name.trim()).then(() => setName("")); }}><input value={name} onChange={(event) => setName(event.target.value)} placeholder="Yeni kategori adı" /><button className="primary-btn" disabled={busy}><Plus size={17} /> Ekle</button></form><div className="category-admin-list">{data.categories.map((category) => <div key={category.id} draggable onDragStart={() => drag({ entity: "category", id: category.id })} onDragOver={(event) => event.preventDefault()} onDrop={() => drop("category", category.id)}><span className="drag-handle">⋮⋮</span><input defaultValue={category.name} onBlur={(event) => event.target.value.trim() !== category.name && void patch("category", category.id, { name: event.target.value.trim() })} /><Switch checked={category.active} onCheckedChange={(checked) => void patch("category", category.id, { active: checked }, checked ? "Kategori açıldı" : "Kategori kapatıldı")} /><div className="row-actions"><button onClick={() => move(category, -1)}><ArrowUp size={16} /></button><button onClick={() => move(category, 1)}><ArrowDown size={16} /></button><button className="danger" onClick={() => remove({ entity: "category", id: category.id, name: category.name })}><Trash2 size={16} /></button></div></div>)}</div></>;
+  const [categoryError, setCategoryError] = useState("");
+  async function submitCategory(event: React.FormEvent) {
+    event.preventDefault();
+    const value = name.trim();
+    if (value.length < 2) { setCategoryError("En az 2 karakterli kategori adı girin."); return; }
+    setCategoryError("");
+    await create(value);
+    // Keep the entered name on failure; clear only when the new category appears.
+  }
+  useEffect(() => {
+    if (name.trim() && data.categories.some((category) => category.name === name.trim())) setName("");
+  }, [data.categories]);
+return <><PageTitle title="Kategoriler" note="Sürükleyip bırakarak veya oklarla sıralayın." /><form className="inline-create" onSubmit={(event) => void submitCategory(event)}><input value={name} onChange={(event) => setName(event.target.value)} aria-label="Yeni kategori adı" required minLength={2} placeholder="Yeni kategori adı" /><button type="submit" className="primary-btn" disabled={busy}><Plus size={17} /> Ekle</button></form>{categoryError && <p role="alert" className="category-error">{categoryError}</p>}<div className="category-admin-list">{data.categories.map((category) => <div key={category.id} draggable onDragStart={() => drag({ entity: "category", id: category.id })} onDragOver={(event) => event.preventDefault()} onDrop={() => drop("category", category.id)}><span className="drag-handle">⋮⋮</span><input defaultValue={category.name} onBlur={(event) => event.target.value.trim() !== category.name && void patch("category", category.id, { name: event.target.value.trim() })} /><Switch checked={category.active} onCheckedChange={(checked) => void patch("category", category.id, { active: checked }, checked ? "Kategori açıldı" : "Kategori kapatıldı")} /><div className="row-actions"><button onClick={() => move(category, -1)}><ArrowUp size={16} /></button><button onClick={() => move(category, 1)}><ArrowDown size={16} /></button><button className="danger" onClick={() => remove({ entity: "category", id: category.id, name: category.name })}><Trash2 size={16} /></button></div></div>)}</div></>;
 }
 
-const labels: Record<string,string> = { businessName:"İşletme adı", phone:"Telefon", instagramUrl:"Instagram URL", googleUrl:"Google işletme URL", locationUrl:"Konum URL", primaryColor:"Ana renk", accentColor:"Turuncu vurgu" };
+const labels: Record<string,string> = { businessName:"İşletme adı", phone:"Telefon", openingTime:"Açılış saati", closingTime:"Kapanış saati", instagramUrl:"Instagram bağlantısı", googleUrl:"Google yorum bağlantısı", locationUrl:"Konum bağlantısı", primaryColor:"Ana renk", accentColor:"Vurgu rengi" };
 function SettingsForm({ title, note, fields, data, run }: { title:string; note:string; fields:string[]; data:MenuData; run:(action:()=>Promise<unknown>,message?:string)=>Promise<void> }) {
-  const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field, data.settings[field] || ""])));
-  return <><PageTitle title={title} note={note} /><form className="admin-panel settings-form" onSubmit={(event) => { event.preventDefault(); void run(() => api("/api/menu", { method:"PATCH", body:JSON.stringify({ entity:"settings", data:values }) }), "Ayarlar kaydedildi"); }}>{fields.map((field) => <label key={field}>{labels[field]}<input type={field.toLowerCase().includes("color") ? "color" : field === "phone" ? "tel" : field.toLowerCase().includes("url") ? "url" : "text"} value={values[field]} onChange={(event) => setValues({ ...values, [field]: event.target.value })} placeholder={field.toLowerCase().includes("url") ? "https://" : ""} /></label>)}<button className="primary-btn">Kaydet</button></form></>;
+  const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field, data.settings[field] || (field === "openingTime" ? "09:00" : field === "closingTime" ? "02:00" : "")])));
+  return <><PageTitle title={title} note={note} /><form className="admin-panel settings-form" onSubmit={(event) => { event.preventDefault(); void run(() => api("/api/menu", { method:"PATCH", body:JSON.stringify({ entity:"settings", data:values }) }), "Ayarlar kaydedildi"); }}>{fields.map((field) => <label key={field}>{labels[field]}<input type={field.endsWith("Time") ? "time" : field.toLowerCase().includes("color") ? "color" : field === "phone" ? "tel" : field.toLowerCase().includes("url") ? "url" : "text"} value={values[field]} onChange={(event) => setValues({ ...values, [field]: event.target.value })} placeholder={field.toLowerCase().includes("url") ? "https://" : ""} /></label>)}<button className="primary-btn">Kaydet</button></form></>;
 }
 
 function Branches({ data, patch, create, remove }: { data:MenuData; patch:(entity:string,id:number,values:Record<string,unknown>,message?:string)=>Promise<void>; create:(values:Record<string,unknown>)=>Promise<void>; remove:(target:DeleteTarget)=>void }) {
