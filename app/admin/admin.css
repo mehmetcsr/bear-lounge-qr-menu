@@ -85,6 +85,7 @@
   .admin-mobile-nav { display:grid; grid-template-columns:1fr 1fr; padding:10px 12px; }
 }
 .category-error { color:#b42318; font-size:.85rem; }
+.admin-topbar > .admin-topbar-actions { display:flex; align-items:center; gap:8px; }.admin-topbar-actions a { min-height:42px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 12px; border:1px solid #cfc7ba; font-size:.78rem; font-weight:750; white-space:nowrap; }.admin-topbar-actions .admin-signout { color:#b42318; background:#fff; }.admin-topbar-actions .admin-signout:hover { background:#fbe9e7; }
 @media(max-width:640px){
   .admin-shell { width:100%; overflow-x:clip; }
   .inline-create { display:grid; grid-template-columns:minmax(0,1fr); }
