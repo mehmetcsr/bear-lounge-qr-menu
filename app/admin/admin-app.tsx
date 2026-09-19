@@ -143,7 +143,7 @@ export default function AdminApp({ user, signOutPath }: { user: { name: string; 
         {section === "media" && <><PageTitle title="Medya / Görseller" note="Ürünlere bağlı görseller" /><div className="media-grid">{data.products.filter((product) => product.image).map((product) => <article key={product.id}><img src={product.image} alt={product.name} /><div><b>{product.name}</b><button onClick={() => patch("product", product.id, { image: "" }, "Görsel kaldırıldı")}><Trash2 size={15} /> Kaldır</button></div></article>)}{!stats.images && <div className="admin-empty"><ImageIcon size={28} /><h3>Henüz ürün görseli yok</h3><p>Ürünler bölümünden bir ürünü düzenleyerek görsel ekleyebilirsiniz.</p></div>}</div></>}
         {section === "business" && <SettingsForm title="İşletme Bilgileri" note="Müşteri tarafında görünen temel bilgiler" fields={["businessName","phone"]} data={data} run={run} />}
         {section === "social" && <SettingsForm title="Sosyal Medya / Linkler" note="Gerçek bağlantıları eklediğinizde hızlı erişim alanı aktif olur." fields={["instagramUrl","googleUrl","locationUrl"]} data={data} run={run} />}
-        {section === "settings" && <SettingsForm title="Site Ayarları" note="İşletme bilgileri, çalışma saatleri ve buton bağlantıları" fields={["businessName","phone","openingTime","closingTime","instagramUrl","googleUrl","locationUrl"]} data={data} run={run} />}
+        {section === "settings" && <SiteSettings data={data} run={run} />}
         {section === "qr" && <><PageTitle title="QR Kod" note="Menü QR görseliniz" /><section className="admin-panel qr-panel"><img src={data.settings.qrImage || "/bear-menu-qr.jpg"} alt="Bear Lounge menü QR kodu" /><a className="secondary-btn" href={data.settings.qrImage || "/bear-menu-qr.jpg"} download="bear-menu-qr.jpg">QR görselini indir</a></section></>}
         {section === "branches" && <Branches data={data} patch={patch} create={(values) => run(() => api("/api/menu", { method: "POST", body: JSON.stringify({ entity: "branch", data: values }) }), "Şube eklendi")} remove={setDeleting} />}
       </div>
@@ -181,6 +181,47 @@ const labels: Record<string,string> = { businessName:"İşletme adı", phone:"Te
 function SettingsForm({ title, note, fields, data, run }: { title:string; note:string; fields:string[]; data:MenuData; run:(action:()=>Promise<unknown>,message?:string)=>Promise<void> }) {
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field, data.settings[field] || (field === "openingTime" ? "09:00" : field === "closingTime" ? "02:00" : "")])));
   return <><PageTitle title={title} note={note} /><form className="admin-panel settings-form" onSubmit={(event) => { event.preventDefault(); void run(() => api("/api/menu", { method:"PATCH", body:JSON.stringify({ entity:"settings", data:values }) }), "Ayarlar kaydedildi"); }}>{fields.map((field) => <label key={field}>{labels[field]}<input type={field.endsWith("Time") ? "time" : field.toLowerCase().includes("color") ? "color" : field === "phone" ? "tel" : field.toLowerCase().includes("url") ? "url" : "text"} value={values[field]} onChange={(event) => setValues({ ...values, [field]: event.target.value })} placeholder={field.toLowerCase().includes("url") ? "https://" : ""} /></label>)}<button className="primary-btn">Kaydet</button></form></>;
+}
+
+function SiteSettings({ data, run }: { data:MenuData; run:(action:()=>Promise<unknown>,message?:string)=>Promise<void> }) {
+  const [general, setGeneral] = useState({
+    businessName: data.settings.businessName || "Bear Lounge",
+    openingTime: data.settings.openingTime || "09:00",
+    closingTime: data.settings.closingTime || "02:00",
+    instagramUrl: data.settings.instagramUrl || "",
+  });
+  const [branches, setBranches] = useState(() => data.branches.slice(0, 2).map((branch) => ({ ...branch })));
+  const contactGroups = [
+    { key:"phone" as const, title:"Telefon", type:"tel", placeholder:"05xx xxx xx xx" },
+    { key:"reviewUrl" as const, title:"Google Yorum", type:"url", placeholder:"https://g.page/r/.../review" },
+    { key:"mapUrl" as const, title:"Konum", type:"url", placeholder:"https://maps.google.com/..." },
+  ];
+  function updateBranch(index:number, key:"phone"|"reviewUrl"|"mapUrl", value:string) {
+    setBranches((current) => current.map((branch, branchIndex) => branchIndex === index ? { ...branch, [key]:value } : branch));
+  }
+  function submit(event:React.FormEvent) {
+    event.preventDefault();
+    void run(async () => {
+      await api("/api/menu", { method:"PATCH", body:JSON.stringify({ entity:"settings", data:general }) });
+      await Promise.all(branches.map((branch) => api("/api/menu", { method:"PATCH", body:JSON.stringify({ entity:"branch", id:branch.id, data:{ phone:branch.phone, reviewUrl:branch.reviewUrl, mapUrl:branch.mapUrl } }) })));
+    }, "Site ve şube ayarları kaydedildi");
+  }
+  return <><PageTitle title="Site Ayarları" note="Genel bilgiler ve iki şubeye ait buton bağlantıları" /><form className="site-settings-stack" onSubmit={submit}>
+    <section className="admin-panel general-settings-grid">
+      <label>İşletme adı<input value={general.businessName} onChange={(event) => setGeneral({ ...general, businessName:event.target.value })} /></label>
+      <label>Açılış saati<input type="time" value={general.openingTime} onChange={(event) => setGeneral({ ...general, openingTime:event.target.value })} /></label>
+      <label>Kapanış saati<input type="time" value={general.closingTime} onChange={(event) => setGeneral({ ...general, closingTime:event.target.value })} /></label>
+      <label>Instagram bağlantısı<input type="url" value={general.instagramUrl} onChange={(event) => setGeneral({ ...general, instagramUrl:event.target.value })} placeholder="https://instagram.com/..." /></label>
+    </section>
+    <section className="branch-link-settings">
+      <div className="branch-link-heading"><div><span>HIZLI ERİŞİM BUTONLARI</span><h2>Şube bağlantıları</h2></div><p>Her buton için Alan 1 ve Alan 2 ayrı çalışır.</p></div>
+      {contactGroups.map((group) => <article className="admin-panel contact-setting-row" key={group.key}>
+        <header><span>{group.title}</span><small>2 ayrı alan</small></header>
+        <div>{branches.map((branch, index) => <label key={branch.id}><b>Alan {index + 1}</b><small>{branch.name}</small><input type={group.type} value={branch[group.key]} onChange={(event) => updateBranch(index, group.key, event.target.value)} placeholder={group.placeholder} /></label>)}</div>
+      </article>)}
+    </section>
+    <button className="primary-btn site-settings-save" type="submit">Tüm ayarları kaydet</button>
+  </form></>;
 }
 
 function Branches({ data, patch, create, remove }: { data:MenuData; patch:(entity:string,id:number,values:Record<string,unknown>,message?:string)=>Promise<void>; create:(values:Record<string,unknown>)=>Promise<void>; remove:(target:DeleteTarget)=>void }) {
