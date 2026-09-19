@@ -3,9 +3,6 @@
   "account_id": "37604c4960820b0b623ffe7aa43eb50b",
   "main": "dist/server/index.js",
   "compatibility_date": "2026-05-15",
-  "compatibility_flags": [
-    "nodejs_compat"
-  ],
   "no_bundle": true,
   "vars": {
     "ADMIN_ALLOWED_EMAILS": "mehmet_cosar248@hotmail.com"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { AtSign, Clock3, Image as ImageIcon, MapPin, Phone, Search, Star, X } from "lucide-react";
+import { AtSign, ChevronRight, Clock3, Image as ImageIcon, MapPin, Phone, Search, Star, X } from "lucide-react";
 import type { MenuVariant } from "./menu-data";
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } from "@/components/ui/dialog";
 
@@ -13,6 +13,8 @@ export type MenuData = { categories: Category[]; products: Product[]; branches: 
 const tr = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const money = (value: number) => `${new Intl.NumberFormat("tr-TR").format(value)} ₺`;
 const routeFor = (branch: Branch) => branch.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(branch.address)}`;
+const reviewFor = (branch: Branch) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${branch.id === 2 ? "Bear Lounge 2" : "Bear Lounge"}, ${branch.address}`)}`;
+type BranchAction = "location" | "phone" | "review";
 
 type ModelContext = { registerTool: (tool: Record<string, unknown>, options?: { signal?: AbortSignal }) => void | Promise<void> };
 
@@ -20,6 +22,7 @@ export default function MenuApp({ initialData }: { initialData: MenuData }) {
   const [data, setData] = useState(initialData);
   const [query, setQuery] = useState("");
   const [preview, setPreview] = useState<Product | null>(null);
+  const [branchAction, setBranchAction] = useState<BranchAction | null>(null);
   const [activeCategory, setActiveCategory] = useState(initialData.categories[0]?.slug || "");
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -70,12 +73,18 @@ export default function MenuApp({ initialData }: { initialData: MenuData }) {
     return () => lifecycle.abort();
   }, [data.products]);
 
-  const quickLinks = [
-    { label: "Konum", note: data.settings.locationUrl ? "Haritada aç" : "Şubeleri gör", icon: MapPin, href: data.settings.locationUrl || "#subeler" },
-    { label: "Telefon", note: data.settings.phone || "Henüz eklenmedi", icon: Phone, href: data.settings.phone ? `tel:${data.settings.phone.replace(/\s/g, "")}` : "" },
-    { label: "Google Yorum", note: "Yorumları gör / değerlendir", icon: Star, href: data.settings.googleUrl },
-    { label: "Instagram", note: data.settings.instagramUrl ? "Bizi takip edin" : "Hesabı bul", icon: AtSign, href: data.settings.instagramUrl || "https://www.google.com/search?q=site%3Ainstagram.com+Bear+Lounge+Etimesgut" },
-  ];
+  const actionDetails = {
+    location: { title: "Hangi şubeye gideceksiniz?", note: "Yol tarifi için şubenizi seçin.", icon: MapPin, cta: "Haritada aç" },
+    phone: { title: "Hangi şubeyi arayacaksınız?", note: "Telefon görüşmesi için şubenizi seçin.", icon: Phone, cta: "Şubeyi ara" },
+    review: { title: "Hangi şubeyi değerlendireceksiniz?", note: "Google yorumları için şubenizi seçin.", icon: Star, cta: "Yorumları aç" },
+  } satisfies Record<BranchAction, { title: string; note: string; icon: typeof MapPin; cta: string }>;
+
+  function branchHref(branch: Branch, action: BranchAction) {
+    if (action === "location") return routeFor(branch);
+    if (action === "review") return reviewFor(branch);
+    const phone = branch.phone || data.settings.phone;
+    return phone ? `tel:${phone.replace(/\D/g, "")}` : "";
+  }
 
   return (
     <main className="site-shell" style={{ "--ink": data.settings.primaryColor || "#171717", "--orange": data.settings.accentColor || "#f05a28" } as CSSProperties}>
@@ -92,13 +101,10 @@ export default function MenuApp({ initialData }: { initialData: MenuData }) {
       </section>
 
       <section className="quick-grid" aria-label="Hızlı erişim">
-        {quickLinks.filter((link) => link.href).map(({ label, note, icon: Icon, href }) => href ? (
-          <a key={label} href={href} className="quick-card" target={href.startsWith("http") ? "_blank" : undefined} rel="noreferrer">
-            <Icon size={21} /><span><b>{label}</b><small>{note}</small></span>
-          </a>
-        ) : (
-          <div key={label} className="quick-card is-disabled" aria-disabled="true"><Icon size={21} /><span><b>{label}</b><small>{note}</small></span></div>
-        ))}
+        <button type="button" className="quick-card" onClick={() => setBranchAction("location")}><MapPin size={21} /><span><b>Konum</b><small>Şube seç · haritada aç</small></span></button>
+        <button type="button" className="quick-card" onClick={() => setBranchAction("phone")}><Phone size={21} /><span><b>Telefon</b><small>Şube seç · hemen ara</small></span></button>
+        <button type="button" className="quick-card" onClick={() => setBranchAction("review")}><Star size={21} /><span><b>Google Yorum</b><small>Şube seç · değerlendir</small></span></button>
+        <a className="quick-card" href={data.settings.instagramUrl || "https://www.google.com/search?q=site%3Ainstagram.com+Bear+Lounge+Etimesgut"} target="_blank" rel="noreferrer"><AtSign size={21} /><span><b>Instagram</b><small>{data.settings.instagramUrl ? "Bizi takip edin" : "Hesabı bul"}</small></span></a>
       </section>
 
       <section id="menu" className="menu-area">
@@ -145,6 +151,27 @@ export default function MenuApp({ initialData }: { initialData: MenuData }) {
             <DialogClose className="preview-close" aria-label="Kapat"><X size={22} /></DialogClose>
             <div className="preview-image">{preview.image ? <img src={preview.image} alt={preview.name} /> : <div className="preview-placeholder"><ImageIcon size={52} strokeWidth={1} /><span>Görsel henüz eklenmedi</span></div>}</div>
             <div className="preview-info"><span className="preview-category">{data.categories.find((category) => category.id === preview.categoryId)?.name}</span><div className="preview-title"><DialogTitle>{preview.name}</DialogTitle><b>{money(preview.price)}</b></div><DialogDescription>{preview.description || preview.name}</DialogDescription>{!!preview.variants.length && <div className="variants">{preview.variants.map((variant) => <span key={variant.label}>{variant.label}{variant.price ? ` · ${money(variant.price)}` : ""}</span>)}</div>}{preview.status === "sold_out" && <span className="preview-status">Tükendi</span>}</div>
+          </>}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!branchAction} onOpenChange={(open) => !open && setBranchAction(null)}>
+        <DialogContent className="branch-picker" placement="bottom" showCloseButton={false}>
+          {branchAction && <>
+            <div className="branch-picker-head">
+              <span className="branch-picker-icon">{(() => { const Icon = actionDetails[branchAction].icon; return <Icon size={23} />; })()}</span>
+              <div><DialogTitle>{actionDetails[branchAction].title}</DialogTitle><DialogDescription>{actionDetails[branchAction].note}</DialogDescription></div>
+              <DialogClose className="branch-picker-close" aria-label="Kapat"><X size={20} /></DialogClose>
+            </div>
+            <div className="branch-picker-list">
+              {data.branches.filter((branch) => branch.active).map((branch, index) => {
+                const href = branchHref(branch, branchAction);
+                return <a key={branch.id} href={href || undefined} target={branchAction === "phone" ? undefined : "_blank"} rel="noreferrer" className={!href ? "is-disabled" : ""} aria-disabled={!href}>
+                  <span className="branch-picker-number">0{index + 1}</span>
+                  <span className="branch-picker-copy"><b>{branch.name}</b><small>{branch.address}</small>{branchAction === "phone" && <em>{branch.phone || data.settings.phone || "Telefon bilgisi eklenmedi"}</em>}</span>
+                  <span className="branch-picker-cta">{actionDetails[branchAction].cta}<ChevronRight size={18} /></span>
+                </a>;
+              })}
+            </div>
           </>}
         </DialogContent>
       </Dialog>
