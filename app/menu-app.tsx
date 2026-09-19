@@ -7,13 +7,13 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogClose } fr
 
 export type Category = { id: number; name: string; slug: string; sortOrder: number; active: boolean };
 export type Product = { id: number; categoryId: number; name: string; description: string; price: number; variants: MenuVariant[]; image: string; status: "active" | "sold_out" | "hidden"; sortOrder: number };
-export type Branch = { id: number; name: string; address: string; mapUrl: string; phone: string; openingHours: string; sortOrder: number; active: boolean };
+export type Branch = { id: number; name: string; address: string; mapUrl: string; reviewUrl: string; phone: string; openingHours: string; sortOrder: number; active: boolean };
 export type MenuData = { categories: Category[]; products: Product[]; branches: Branch[]; settings: Record<string, string> };
 
 const tr = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const money = (value: number) => `${new Intl.NumberFormat("tr-TR").format(value)} ₺`;
 const routeFor = (branch: Branch) => branch.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(branch.address)}`;
-const reviewFor = (branch: Branch) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${branch.id === 2 ? "Bear Lounge 2" : "Bear Lounge"}, ${branch.address}`)}`;
+const reviewFor = (branch: Branch) => branch.reviewUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${branch.id === 2 ? "Bear Lounge 2" : "Bear Lounge"}, ${branch.address}`)}`;
 type BranchAction = "location" | "phone" | "review";
 
 type ModelContext = { registerTool: (tool: Record<string, unknown>, options?: { signal?: AbortSignal }) => void | Promise<void> };

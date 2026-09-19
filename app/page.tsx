@@ -4,7 +4,7 @@ import { seedBranches, seedCategories, seedProducts, seedSettings } from "./menu
 const initialData: MenuData = {
   categories: seedCategories.map((category) => ({ ...category, sortOrder: category.order })),
   products: seedProducts.map((product) => ({ ...product, image: "", status: "active", sortOrder: product.order })),
-  branches: seedBranches.map((branch) => ({ ...branch, mapUrl: "", phone: "", sortOrder: branch.order })),
+  branches: seedBranches.map((branch) => ({ ...branch, sortOrder: branch.order })),
   settings: seedSettings,
 };
 

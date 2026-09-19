@@ -103,8 +103,8 @@ export const seedProducts: SeedProduct[] = raw.flatMap((category, categoryIndex)
 );
 
 export const seedBranches = [
-  { id: 1, name: "Yeşilova Şubesi", address: "Yeşilova Mahallesi 4016. Cadde No:10/BJ, Etimesgut / Ankara", openingHours: "09:00 - 02:00", order: 0, active: true },
-  { id: 2, name: "Şehit Osman Avcı Şubesi", address: "Şehit Osman Avcı Mah. Malazgirt 1071 Cad. No: 10 DE, Etimesgut / Ankara", openingHours: "09:00 - 02:00", order: 1, active: true },
+  { id: 1, name: "Yeşilova Şubesi", address: "Yeşilova Mahallesi 4016. Cadde No:10/BJ, Etimesgut / Ankara", mapUrl: "https://www.google.com/maps/dir/?api=1&destination=39.964405%2C32.610975", reviewUrl: "https://www.google.com/maps/search/?api=1&query=Bear+Lounge+Ye%C5%9Filova+Etimesgut", phone: "0501 158 77 57", openingHours: "09:00 - 02:00", order: 0, active: true },
+  { id: 2, name: "Şehit Osman Avcı Şubesi", address: "Şehit Osman Avcı Mah. Malazgirt 1071 Cad. No: 10 DE, Etimesgut / Ankara", mapUrl: "https://www.google.com/maps/dir/?api=1&destination=39.972766%2C32.656653", reviewUrl: "https://www.google.com/maps/search/?api=1&query=Bear+Lounge+2+%C5%9Eehit+Osman+Avc%C4%B1+Etimesgut", phone: "0501 158 77 57", openingHours: "09:00 - 02:00", order: 1, active: true },
 ];
 
 export const seedSettings = {

@@ -30,10 +30,13 @@ async function seedDatabase() {
   }
   await database.batch(seedBranches.map((branch) =>
     database.prepare("INSERT INTO branches(id,name,address,map_url,phone,opening_hours,sort_order,active) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(branch.id, branch.name, branch.address, "", "", branch.openingHours, branch.order, branch.active ? 1 : 0)
+      .bind(branch.id, branch.name, branch.address, branch.mapUrl, branch.phone, branch.openingHours, branch.order, branch.active ? 1 : 0)
   ));
   await database.batch(Object.entries(seedSettings).map(([key, value]) =>
     database.prepare("INSERT INTO site_settings(key,value) VALUES(?,?)").bind(key, value)
+  ));
+  await database.batch(seedBranches.map((branch) =>
+    database.prepare("INSERT INTO site_settings(key,value) VALUES(?,?)").bind(`branchReviewUrl:${branch.id}`, branch.reviewUrl)
   ));
 }
 
@@ -60,14 +63,15 @@ export async function getMenuData(admin = false) {
     database.prepare(branchSql).all(),
     database.prepare("SELECT key,value FROM site_settings").all<{ key: string; value: string }>(),
   ]);
+  const settings = Object.fromEntries(settingsResult.results.map((row) => [row.key, row.value]));
   return {
     categories: categoryResult.results.map((row) => ({ ...row, active: Boolean(row.active) })),
     products: productResult.results.map((row) => ({
       ...row,
       variants: (() => { try { return JSON.parse(row.variants || "[]"); } catch { return []; } })(),
     })),
-    branches: branchResult.results.map((row) => ({ ...row, active: Boolean(row.active) })),
-    settings: Object.fromEntries(settingsResult.results.map((row) => [row.key, row.value])),
+    branches: branchResult.results.map((row) => ({ ...row, reviewUrl: settings[`branchReviewUrl:${row.id}`] || "", active: Boolean(row.active) })),
+    settings,
   };
 }
 

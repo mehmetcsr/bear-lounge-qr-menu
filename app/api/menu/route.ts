@@ -73,8 +73,10 @@ export async function POST(request: Request) {
     const order = await database.prepare("SELECT COALESCE(MAX(sort_order),-1)+1 AS value FROM branches").first<{ value: number }>();
     const result = await database.prepare("INSERT INTO branches(name,address,map_url,phone,opening_hours,sort_order,active) VALUES(?,?,?,?,?,?,1)")
       .bind(name, address, clean(data.mapUrl, 600), clean(data.phone, 40), clean(data.openingHours, 80) || "09:00 - 02:00", order?.value ?? 0).run();
+    const branchId = Number(result.meta.last_row_id);
+    if ("reviewUrl" in data) await database.prepare("INSERT INTO site_settings(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(`branchReviewUrl:${branchId}`, clean(data.reviewUrl, 600)).run();
     await audit(user.userId, "create", "branch", String(result.meta.last_row_id), { name });
-    return Response.json({ ok: true, id: result.meta.last_row_id }, { status: 201 });
+    return Response.json({ ok: true, id: branchId }, { status: 201 });
   }
   return fail("Geçersiz işlem");
 }
@@ -115,7 +117,8 @@ export async function PATCH(request: Request) {
   const definition = definitions[entity as keyof typeof definitions];
   if (!definition) return fail("Geçersiz işlem");
   const entries = Object.entries(data).filter(([key]) => definition.fields.has(key));
-  if (!entries.length) return fail("Değişiklik bulunamadı");
+  const branchReviewUrl = entity === "branch" && "reviewUrl" in data ? clean(data.reviewUrl, 600) : null;
+  if (!entries.length && branchReviewUrl === null) return fail("Değişiklik bulunamadı");
   if (entity === "product") {
     if ("price" in data && (!Number.isFinite(Number(data.price)) || Number(data.price) < 0)) return fail("Geçerli bir fiyat girin");
     if ("name" in data && clean(data.name, 120).length < 2) return fail("Ürün adı gerekli");
@@ -127,8 +130,11 @@ export async function PATCH(request: Request) {
     if (key === "status") return ["active", "sold_out", "hidden"].includes(String(value)) ? String(value) : "active";
     return clean(value, key === "address" ? 300 : 700);
   });
-  const sets = entries.map(([key]) => `${definition.fields.get(key)}=?`).join(",");
-  await database.prepare(`UPDATE ${definition.table} SET ${sets},updated_at=CURRENT_TIMESTAMP WHERE id=?`).bind(...values, id).run();
+  if (entries.length) {
+    const sets = entries.map(([key]) => `${definition.fields.get(key)}=?`).join(",");
+    await database.prepare(`UPDATE ${definition.table} SET ${sets},updated_at=CURRENT_TIMESTAMP WHERE id=?`).bind(...values, id).run();
+  }
+  if (branchReviewUrl !== null) await database.prepare("INSERT INTO site_settings(key,value,updated_at) VALUES(?,?,CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=CURRENT_TIMESTAMP").bind(`branchReviewUrl:${id}`, branchReviewUrl).run();
   await audit(user.userId, "update", entity, String(id), data);
   return Response.json({ ok: true });
 }
